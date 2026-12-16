@@ -23,6 +23,7 @@ export type Kind =
   | "candidates"
   | "assets"
   | "appraisals"
+  | "tasks"
   | "emailLogs"
   | "branches"
   | "holidays"

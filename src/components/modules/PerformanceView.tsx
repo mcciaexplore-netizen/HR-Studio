@@ -10,7 +10,7 @@ import {
   Activity,
   Heart
 } from 'lucide-react';
-import { Appraisal, Employee } from '../../types';
+import { Appraisal, AppraisalCriterion, Employee } from '../../types';
 
 interface PerformanceViewProps {
   appraisals: Appraisal[];
@@ -36,18 +36,25 @@ export default function PerformanceView({
   const [selfRating, setSelfRating] = useState(4);
   const [managerRating, setManagerRating] = useState(4);
   const [feedback, setFeedback] = useState('');
+  const blankCriterion = (): AppraisalCriterion => ({ title: '', rating: 0, note: '' });
+  const [criteria, setCriteria] = useState<AppraisalCriterion[]>([blankCriterion()]);
+  const setCriterion = (i: number, patch: Partial<AppraisalCriterion>) => setCriteria(rows => rows.map((c, j) => j === i ? { ...c, ...patch } : c));
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const emp = employees.find(x => x.id === employeeId);
     if (!emp) return;
 
+    const filled = criteria.filter(c => c.title.trim()).map(c => ({ ...c, title: c.title.trim(), note: c.note.trim() }));
+    if (!goalsSet.trim() && !filled.length) return;
+
     const saved = await onAddAppraisal({
       employeeId,
       employeeName: emp.name,
       reviewerName: currentUserName || 'HR Admin',
       period,
-      goalsSet,
+      goalsSet: goalsSet.trim(),
+      criteria: filled,
       selfRating,
       managerRating,
       feedback,
@@ -58,6 +65,7 @@ export default function PerformanceView({
     setShowForm(false);
     setGoalsSet('');
     setFeedback('');
+    setCriteria([blankCriterion()]);
   };
 
   return (
@@ -67,12 +75,13 @@ export default function PerformanceView({
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 border-b border-slate-200 dark:border-slate-800 pb-3">
         <div>
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">Performance Appraisals</h2>
-          <p className="text-xs text-slate-500">Conduct biannual performance goals reviews, assign peer feedback, and audit core metrics</p>
+          <p className="text-xs text-slate-500">Conduct reviews with your own evaluation criteria, optional goals and milestones, and executive feedback</p>
         </div>
 
         <button 
           onClick={() => {
             if (employees.length > 0) setEmployeeId(employees[0].id);
+            setCriteria([blankCriterion()]);
             setShowForm(true);
           }}
           className="px-4 py-2 bg-purple-600 hover:bg-purple-500 active:scale-95 text-white text-xs font-bold rounded-xl transition-all shadow-md flex items-center justify-center gap-1.5 shrink-0"
@@ -109,11 +118,30 @@ export default function PerformanceView({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4 text-xs">
+                {!!app.criteria?.length && (
                   <div>
-                    <span className="text-[9px] uppercase font-mono text-slate-500 font-bold block mb-1">Target Goals / Milestones</span>
+                    <span className="text-[9px] uppercase font-mono text-slate-500 font-bold block mb-2">Evaluation Criteria</span>
+                    <ul className="space-y-2">
+                      {app.criteria.map((c, i) => (
+                        <li key={i} className="text-xs rounded-lg bg-slate-50 dark:bg-slate-950/40 border border-slate-100 dark:border-slate-800/60 p-2.5">
+                          <div className="flex justify-between gap-3">
+                            <strong className="text-slate-800 dark:text-slate-100">{c.title}</strong>
+                            {c.rating > 0 && <span className="font-mono text-purple-400 shrink-0">{c.rating}/5</span>}
+                          </div>
+                          {c.note && <p className="text-slate-600 dark:text-slate-300 whitespace-pre-line mt-1">{c.note}</p>}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <div className={`grid gap-4 text-xs ${app.goalsSet ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                  {app.goalsSet && (
+                  <div>
+                    <span className="text-[9px] uppercase font-mono text-slate-500 font-bold block mb-1">Target Goals / Milestones (optional)</span>
                     <p className="text-slate-600 dark:text-slate-300 whitespace-pre-line leading-relaxed italic">"{app.goalsSet}"</p>
                   </div>
+                  )}
                   <div>
                     <span className="text-[9px] uppercase font-mono text-slate-500 font-bold block mb-1">Executive Feedback</span>
                     <p className="text-slate-600 dark:text-slate-300 whitespace-pre-line leading-relaxed italic">"{app.feedback}"</p>
@@ -193,7 +221,7 @@ export default function PerformanceView({
       {/* Conduct Appraisal Form Modal */}
       {showForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md overflow-hidden flex flex-col">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto flex flex-col">
             <div className="p-5 border-b border-slate-800 flex justify-between items-center bg-slate-950">
               <h3 className="text-sm font-bold text-white">Record Performance Appraisal</h3>
               <button onClick={() => setShowForm(false)} className="p-1 rounded-lg border border-slate-800 text-slate-500 hover:text-white">
@@ -244,15 +272,35 @@ export default function PerformanceView({
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] uppercase font-mono text-slate-400 block">Target Goals Established</label>
+                <label className="text-[10px] uppercase font-mono text-slate-400 block">Target Goals Established (optional)</label>
                 <textarea
-                  required
                   rows={2}
                   value={goalsSet}
                   onChange={e => setGoalsSet(e.target.value)}
                   placeholder="e.g. 1. Deploy component vault. 2. Redesign mobile assets..."
                   className="w-full bg-slate-50 dark:bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs rounded-lg p-2.5 text-slate-900 dark:text-white outline-none focus:border-purple-500"
                 />
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex justify-between items-center">
+                  <label className="text-[10px] uppercase font-mono text-slate-400 block">Evaluation Criteria</label>
+                  <button type="button" onClick={() => setCriteria(rows => [...rows, blankCriterion()])} disabled={criteria.length >= 20} className="text-[10px] font-bold text-purple-400 hover:text-purple-300 disabled:opacity-40">+ Add criterion</button>
+                </div>
+                <p className="text-[10px] text-slate-500">Add your own pointers, e.g. "Communication", "Ownership", "Client handling". Rating and notes are optional.</p>
+                {criteria.map((c, i) => (
+                  <div key={i} className="rounded-lg border border-slate-800 p-2.5 space-y-2">
+                    <div className="flex gap-2">
+                      <input aria-label={`Criterion ${i + 1} title`} required={i === 0 && !goalsSet.trim()} value={c.title} maxLength={120} onChange={e => setCriterion(i, { title: e.target.value })} placeholder="Criterion / keynote" className="flex-1 min-w-0 bg-slate-950 border border-slate-800 text-xs rounded-lg p-2 text-white outline-none focus:border-purple-500" />
+                      <select aria-label={`Criterion ${i + 1} rating`} value={c.rating} onChange={e => setCriterion(i, { rating: Number(e.target.value) })} className="w-20 bg-slate-950 border border-slate-800 text-xs rounded-lg p-2 text-white outline-none">
+                        <option value={0}>No rating</option>
+                        {[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n}/5</option>)}
+                      </select>
+                      <button type="button" aria-label={`Remove criterion ${i + 1}`} onClick={() => setCriteria(rows => rows.filter((_, j) => j !== i))} className="px-2 text-xs text-red-400 hover:text-red-300">✕</button>
+                    </div>
+                    <textarea aria-label={`Criterion ${i + 1} note`} rows={2} value={c.note} maxLength={1000} onChange={e => setCriterion(i, { note: e.target.value })} placeholder="Evaluation note / pointers" className="w-full bg-slate-950 border border-slate-800 text-xs rounded-lg p-2 text-white outline-none focus:border-purple-500" />
+                  </div>
+                ))}
               </div>
 
               <div className="space-y-1">

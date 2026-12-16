@@ -321,7 +321,38 @@ export async function createDemoWorkspace(store: Store) {
       goalsSet:
         "Demonstration: coordinate two member events and document the event checklist.",
       feedback: "Fictional review for exploring the performance workflow.",
+      criteria: [
+        {
+          title: "Event delivery",
+          rating: 4,
+          note: "Fictional: both events ran on schedule with minor venue changes.",
+        },
+        {
+          title: "Stakeholder communication",
+          rating: 3,
+          note: "Fictional: share progress updates earlier with the General Manager.",
+        },
+      ],
     });
+    // Fictional work items so the employee directory shows current work.
+    for (const [index, title, status, progress, due] of [
+      [1, "Update employee handbook (Demo)", "In progress", 60, 10],
+      [1, "Prepare onboarding kit for new consultant (Demo)", "Not started", 0, 6],
+      [2, "Coordinate member networking event (Demo)", "In progress", 40, 14],
+      [3, "Month-end expense reconciliation (Demo)", "In progress", 75, 4],
+      [4, "Member satisfaction call round (Demo)", "Blocked", 25, 8],
+      [5, "Venue booking for training day (Demo)", "In progress", 90, 3],
+      [6, "Draft training calendar (Demo)", "Not started", 0, 12],
+      [7, "Client scoping workshop (Demo)", "In progress", 15, 9],
+      [2, "Vendor shortlist for event catering (Demo)", "Done", 100, -2],
+    ] as const)
+      await add("tasks", {
+        employeeId: employees[index].id,
+        title,
+        status,
+        progress,
+        dueDate: nextWeekday(due),
+      });
     const guide = Buffer.from(
       "DEMO DOCUMENT\nThis is a fictional employee onboarding note for demonstration only. It is not an employment contract or an official MCCIA document.\n",
     );
