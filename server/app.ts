@@ -55,6 +55,7 @@ const kinds: Kind[] = [
   "assets",
   "appraisals",
   "emailLogs",
+  "tasks",
 ];
 const metadata = ({ contentBase64, ...doc }: any) => doc;
 function loginPassword(value: unknown) {
@@ -353,7 +354,7 @@ export function createApp(store: Store, options: Options = {}) {
               ? record.id === actor.employeeId
               : kind === "assets"
                 ? record.assignedToId === actor.employeeId
-                : ["leaves", "attendance", "documents", "appraisals"].includes(
+                : ["leaves", "attendance", "documents", "appraisals", "tasks"].includes(
                     kind,
                   ) && record.employeeId === actor.employeeId,
           );
@@ -788,6 +789,55 @@ export function createApp(store: Store, options: Options = {}) {
       );
     }),
   );
+  app.put(
+    "/api/recruitment/stages",
+    requireStaff,
+    route(async (req, res) => {
+      const actor: Actor = res.locals.actor;
+      await requireModule(store, actor, "recruitment");
+      const items = req.body?.stages;
+      if (!Array.isArray(items) || items.length < 1 || items.length > 12)
+        throw new HttpError(400, "Use between one and twelve stages.");
+      const stages = items.map((item: any) => ({
+        name: text(item?.name, "Stage name", 40),
+        was: typeof item?.was === "string" ? item.was : "",
+      }));
+      if (
+        new Set(stages.map((s) => s.name.toLowerCase())).size !== stages.length
+      )
+        throw new HttpError(400, "Stage names must be unique.");
+      const current = await config(store, actor.orgId),
+        candidates = await store.list(actor.orgId, "candidates"),
+        kept = new Set(stages.map((s) => s.was).filter(Boolean));
+      for (const old of current.recruitmentStages)
+        if (!kept.has(old) && candidates.some((c: any) => c.stage === old))
+          throw new HttpError(
+            409,
+            `Move the applicants in "${old}" to another stage before removing it.`,
+          );
+      const company = await store.company(actor.orgId),
+        { id, slug, version, ...settings } = company;
+      await store.transaction(async () => {
+        for (const stage of stages)
+          if (stage.was && stage.was !== stage.name)
+            for (const c of candidates.filter((c: any) => c.stage === stage.was))
+              await store.save(actor, "candidates", { ...c, stage: stage.name }, c.id, c.version);
+        await store.db
+          .prepare(
+            "UPDATE organizations SET settings=?,version=version+1 WHERE id=?",
+          )
+          .run(
+            JSON.stringify({
+              ...settings,
+              suite: { ...current, recruitmentStages: stages.map((s) => s.name) },
+            }),
+            actor.orgId,
+          );
+        await store.audit(actor, "Updated recruitment stages", actor.orgId);
+      });
+      res.json({ ok: true });
+    }),
+  );
   app.post(
     "/api/records/:kind",
     route(async (req, res) => {
@@ -838,6 +888,7 @@ export function createApp(store: Store, options: Options = {}) {
         "employees",
         "documents",
         "assets",
+        "tasks",
       ]) as Kind;
       await store.remove(
         res.locals.actor,

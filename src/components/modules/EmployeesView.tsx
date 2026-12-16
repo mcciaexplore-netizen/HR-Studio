@@ -18,7 +18,8 @@ import {
   ArrowRight,
   ArrowUpRight,
 } from "lucide-react";
-import { Employee, EmployeeDocument } from "../../types";
+import { AttendanceLog, Employee, EmployeeDocument, Task } from "../../types";
+import EmployeeWork, { openTasks, ProgressBar } from "../EmployeeWork";
 import { PersonAvatar } from "../PersonAvatar";
 import OnboardingForm from "../OnboardingForm";
 import DocumentUpload from "../DocumentUpload";
@@ -34,6 +35,12 @@ interface EmployeesViewProps {
   onDeleteEmployee: (id: string) => Promise<boolean>;
   documents?: EmployeeDocument[];
   onAddDocument?: (doc: any) => Promise<boolean>;
+  tasks?: Task[];
+  attendance?: AttendanceLog[];
+  canManageTasks?: boolean;
+  onAddTask?: (data: any) => Promise<boolean>;
+  onUpdateTask?: (id: string, data: any) => Promise<boolean>;
+  onDeleteTask?: (id: string) => Promise<boolean>;
 }
 
 export default function EmployeesView({
@@ -45,6 +52,12 @@ export default function EmployeesView({
   onDeleteEmployee,
   documents = [],
   onAddDocument,
+  tasks = [],
+  attendance = [],
+  canManageTasks = false,
+  onAddTask = async () => false,
+  onUpdateTask = async () => false,
+  onDeleteTask = async () => false,
 }: EmployeesViewProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedDept, setSelectedDept] = useState("All");
@@ -316,6 +329,17 @@ export default function EmployeesView({
 
             {/* Right Column: Financial Structure & Analytics */}
             <div className="lg:col-span-2 space-y-6">
+              <EmployeeWork
+                employee={selectedEmp}
+                manager={employees.find((e) => e.id === selectedEmp.managerId)}
+                reports={employees.filter((e) => e.managerId === selectedEmp.id)}
+                tasks={tasks}
+                attendance={attendance}
+                canManage={canManageTasks}
+                onAdd={onAddTask}
+                onUpdate={onUpdateTask}
+                onDelete={onDeleteTask}
+              />
               <OnboardingDetails
                 value={selectedEmp.onboarding}
                 onDecide={async (kind, state, note) => {
@@ -544,6 +568,8 @@ export default function EmployeesView({
                   <tr>
                     <th>Employee</th>
                     <th>Department</th>
+                    <th>Reports to</th>
+                    <th>Current work</th>
                     <th>Status</th>
                     <th className="joined-column">Joined</th>
                     <th>
@@ -567,6 +593,21 @@ export default function EmployeesView({
                         </button>
                       </td>
                       <td>{emp.department}</td>
+                      <td>{employees.find((e) => e.id === emp.managerId)?.name || "—"}</td>
+                      <td>
+                        {(() => {
+                          const open = openTasks(tasks, emp.id);
+                          const lead = open.find((t) => t.status === "In progress") || open[0];
+                          if (!lead) return <span className="text-xs text-slate-400">No active tasks</span>;
+                          return (
+                            <button className="text-left w-44 space-y-1" onClick={() => setSelectedEmp(emp)} title={open.map((t) => `${t.title} (${t.progress}%)`).join("\n")}>
+                              <span className="block text-xs font-medium truncate">{lead.title}</span>
+                              <ProgressBar value={lead.progress} status={lead.status} />
+                              <span className="block text-[11px] text-slate-500">{lead.status} · {lead.progress}%{open.length > 1 ? ` · +${open.length - 1} more` : ""}</span>
+                            </button>
+                          );
+                        })()}
+                      </td>
                       <td>
                         <span
                           className={

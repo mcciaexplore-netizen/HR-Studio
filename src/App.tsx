@@ -276,6 +276,7 @@ export default function App() {
     candidates,
     assets,
     appraisals,
+    tasks = [],
     emailLogs,
     company,
   } = workspace;
@@ -377,6 +378,12 @@ export default function App() {
               onAddEmployee={(data) => create("employees", data)}
               onUpdateEmployee={(data) => update("employees", data.id, data)}
               onDeleteEmployee={(id) => remove("employees", id)}
+              tasks={tasks}
+              attendance={attendance}
+              canManageTasks={staff}
+              onAddTask={(data) => create("tasks", data)}
+              onUpdateTask={(id, data) => update("tasks", id, data)}
+              onDeleteTask={(id) => remove("tasks", id)}
               documents={staff ? documents : []}
               onAddDocument={(data) => mutate("/documents", "POST", data)}
             />
@@ -439,6 +446,9 @@ export default function App() {
               jobOpenings={jobs}
               candidates={candidates}
               departments={company.departments}
+              stages={company.suite?.recruitmentStages || ["Applied", "Interview", "Offered", "Rejected"]}
+              canEditStages={staff}
+              onSaveStages={(stages) => mutate("/recruitment/stages", "PUT", { stages })}
               onAddJobOpening={(data) => create("jobs", data)}
               onAddCandidate={(data) => create("candidates", data)}
               onUpdateCandidateStage={(id, stage) =>

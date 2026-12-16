@@ -111,6 +111,7 @@ export const templates = {
     ],
   },
 };
+export const defaultStages = ["Applied", "Interview", "Offered", "Rejected"];
 export async function config(store: Store, orgId: string): Promise<any> {
   return {
     enabledModules: moduleNames,
@@ -154,6 +155,7 @@ export async function config(store: Store, orgId: string): Promise<any> {
     onboarding: templates.General.onboarding,
     offboarding: templates.General.offboarding,
     defaultLanguage: "en",
+    recruitmentStages: defaultStages,
     ...(await store.company(orgId)).suite,
   };
 }
@@ -304,6 +306,7 @@ export async function validateConfig(body: any, store: Store, actor: Actor) {
       : current.payrollTemplates || [],
     onboarding: stringList(next.onboarding, "Onboarding tasks"),
     offboarding: stringList(next.offboarding, "Offboarding tasks"),
+    recruitmentStages: Array.isArray(next.recruitmentStages) && next.recruitmentStages.length ? next.recruitmentStages : defaultStages,
     defaultLanguage: choice(next.defaultLanguage, "language", [
       "en",
       "hi",

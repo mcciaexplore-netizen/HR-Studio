@@ -11,6 +11,7 @@ export interface Employee extends Versioned {
   status: "Active" | "On Leave" | "Suspended" | "Terminated";
   contact: string;
   hireDate: string;
+  managerId?: string;
   onboarding?: import("./onboarding").OnboardingProfile;
   salary: {
     basic: number;
@@ -86,7 +87,7 @@ export interface Candidate extends Versioned {
   phone: string;
   jobId: string;
   jobTitle: string;
-  stage: "Applied" | "Interview" | "Offered" | "Rejected";
+  stage: string;
   resumeText?: string;
   aiScore?: number;
   aiEvaluation?: string;
@@ -104,13 +105,34 @@ export interface Asset extends Versioned {
   purchaseDate: string;
 }
 
+export interface AppraisalCriterion {
+  title: string;
+  rating: number;
+  note: string;
+}
+
+export interface Task extends Versioned {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  title: string;
+  description?: string;
+  status: "Not started" | "In progress" | "Blocked" | "Done";
+  progress: number;
+  dueDate?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  completedAt?: string;
+}
+
 export interface Appraisal extends Versioned {
   id: string;
   employeeId: string;
   employeeName: string;
   reviewerName: string;
   period: string;
-  goalsSet: string;
+  goalsSet?: string;
+  criteria?: AppraisalCriterion[];
   selfRating: number;
   managerRating: number;
   feedback: string;
@@ -180,5 +202,6 @@ export interface WorkspaceState {
   candidates: Candidate[];
   assets: Asset[];
   appraisals: Appraisal[];
+  tasks: Task[];
   emailLogs: EmailLog[];
 }

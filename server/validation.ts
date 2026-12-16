@@ -3,6 +3,8 @@ import {
   approvalFor,
   decision,
   employeeExtras,
+  config,
+  today,
   leaveDetails,
 } from "./suite-domain";
 import {
@@ -311,12 +313,11 @@ export async function validateRecord(
       if (existing)
         return {
           ...existing,
-          stage: choice(body.stage, "stage", [
-            "Applied",
-            "Interview",
-            "Offered",
-            "Rejected",
-          ]),
+          stage: choice(
+            body.stage,
+            "stage",
+            (await config(store, actor.orgId)).recruitmentStages,
+          ),
         };
       const job = await store.get(actor.orgId, "jobs", text(body.jobId, "Job"));
       if (job.status !== "Active")
@@ -327,9 +328,32 @@ export async function validateRecord(
         phone: text(body.phone, "Phone", 80, true),
         jobId: job.id,
         jobTitle: job.title,
-        stage: "Applied",
+        stage: (await config(store, actor.orgId)).recruitmentStages[0],
         resumeText: text(body.resumeText, "Resume", 20000, true),
         appliedDate: new Date().toISOString().slice(0, 10),
+      };
+    }
+    case "tasks": {
+      const day = await today(store, actor.orgId);
+      const emp = await employee(body.employeeId);
+      const progress = number(body.progress ?? 0, "Progress", 100),
+        status = choice(body.status || "Not started", "status", [
+          "Not started",
+          "In progress",
+          "Blocked",
+          "Done",
+        ]);
+      return {
+        employeeId: emp.id,
+        employeeName: emp.name,
+        title: text(body.title, "Task title", 200),
+        description: text(body.description, "Description", 2000, true),
+        status,
+        progress: status === "Done" ? 100 : progress,
+        dueDate: body.dueDate ? date(body.dueDate, "Due date") : "",
+        createdAt: existing?.createdAt || day,
+        updatedAt: day,
+        completedAt: status === "Done" ? existing?.completedAt || day : "",
       };
     }
     case "assets": {
@@ -366,12 +390,31 @@ export async function validateRecord(
         managerRating = number(body.managerRating, "Manager rating", 5);
       if (selfRating < 1 || managerRating < 1)
         throw new HttpError(400, "Ratings must be between 1 and 5.");
+      const goalsSet = text(body.goalsSet, "Goals", 5000, true);
+      if (body.criteria !== undefined && !Array.isArray(body.criteria))
+        throw new HttpError(400, "Evaluation criteria must be a list.");
+      const criteria = (body.criteria || []).slice(0, 20).map((c: any) => {
+        const rating = c?.rating === undefined || c?.rating === "" || c?.rating === null ? 0 : number(c.rating, "Criterion rating", 5);
+        return {
+          title: text(c?.title, "Criterion title", 120),
+          rating,
+          note: text(c?.note, "Criterion note", 1000, true),
+        };
+      });
+      if ((body.criteria || []).length > 20)
+        throw new HttpError(400, "Use at most 20 evaluation criteria.");
+      if (!goalsSet && !criteria.length)
+        throw new HttpError(
+          400,
+          "Add at least one evaluation criterion or the target goals.",
+        );
       return {
         employeeId: emp.id,
         employeeName: emp.name,
         reviewerName: actor.name,
         period: text(body.period, "Review period", 80),
-        goalsSet: text(body.goalsSet, "Goals", 5000),
+        goalsSet,
+        criteria,
         feedback: text(body.feedback, "Feedback", 5000),
         selfRating,
         managerRating,
